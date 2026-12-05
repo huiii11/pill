@@ -241,7 +241,14 @@ addEventListener('pointermove', ev => {
   mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
   tipEl.style.left = ev.clientX + 14 + 'px'; tipEl.style.top = ev.clientY + 14 + 'px';
 });
-addEventListener('click', () => { if (state === 'room' && hovered) take(hovered.pill); });
+// 클릭(휴대폰 터치 포함) 위치에서 바로 알약을 찾음
+addEventListener('click', ev => {
+  if (state !== 'room') return;
+  mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if (hit) take(hit.object.userData.pill);
+});
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && state === 'world') wake(); });
 
 function fade(toBlack) { fadeEl.style.opacity = toBlack ? 1 : 0; }
@@ -285,7 +292,9 @@ function frame() {
 
   if (scene === room) {
     camera.fov = 70;
-    camera.position.copy(ROOM_EYE);
+    // 세로 화면(휴대폰)에서는 뒤로 물러나 알약 5개가 모두 보이게
+    const d = Math.max(ROOM_EYE.z, .7 / (Math.tan(THREE.MathUtils.degToRad(35)) * camera.aspect));
+    camera.position.set(0, .78 + d * (1.45 - .78) / ROOM_EYE.z, d);
     camera.rotation.set(ROOM_PITCH + look.y * .25, -look.x * .35, 0);
     lamp.intensity = 6 + (Math.random() < .02 ? -3 : 0); // 형광등 깜빡임
     if (state === 'room') {
