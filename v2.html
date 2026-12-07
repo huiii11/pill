@@ -156,7 +156,7 @@ for (let i = 0; i < ROWS * COLS && pills.length < 100; i++) {
     const b = pick(KEYS.filter(k => FX[k].group !== FX[a].group));
     fx.push(b);
   }
-  const strength = .6 + rnd() * .4;
+  const strength = .85 + rnd() * .15;          // 효과 세기 (약해 보이지 않게 높게)
   const kind = pick(['capsule', 'capsule', 'round', 'oval']);
   const ca = new THREE.Color(pick(PALETTE)), cb = new THREE.Color(pick(PALETTE));
   let geo = shapes[kind].clone();
