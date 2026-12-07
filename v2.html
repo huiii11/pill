@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>환각 v2</title>
+<style>
+/* VOICE: 아무것도 없는 하얀 방, 조용한 약국
+   IDEA: 1인칭 체험 화면 자체가 작품, 알약 100개가 놓인 흰 책상
+   PICTURE: 전체 화면 3D 장면
+   COLOUR and TYPE: 흰 공간, 알약 색만 선명하게 / 제약 패키지 같은 굵은 산세리프
+   LAYOUT: 화면 꽉 채움, 패키지 라벨은 커서 옆에 */
+html,body{margin:0;height:100%;background:#fff;overflow:hidden;color:#111;font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+canvas{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#fade{position:fixed;inset:0;background:#fff;opacity:1;pointer-events:none;transition:opacity .8s ease}
+#back{position:fixed;right:22px;bottom:22px;padding:0;border:0;background:none;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s,transform .2s;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
+#back.on{opacity:1;pointer-events:auto}
+#back:hover,#back:focus-visible{transform:translateY(-3px)}
+#back:focus-visible{outline:2px solid #3d7bff;outline-offset:4px}
+#back svg{display:block}
+/* 문 버튼 라벨: 알약 라벨과 같은 모양 */
+#backTip{position:fixed;right:84px;bottom:30px;width:190px;background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.12);opacity:0;transition:opacity .12s;pointer-events:none;font-family:"Helvetica Neue",Arial,"Apple SD Gothic Neo",sans-serif}
+#backTip.on{opacity:1}
+#backTip .bar{height:12px;background:#222}
+#backTip .in{padding:8px 12px 10px}
+#backTip .brand{font-size:9px;letter-spacing:.14em;color:#888}
+#backTip .en{font-size:16px;font-weight:800;line-height:1.1;margin:4px 0 6px}
+#backTip .ko{font-size:12px;color:#333}
+#hint{position:fixed;left:0;right:0;bottom:22px;text-align:center;font-size:14px;color:#555;pointer-events:none;transition:opacity .6s}
+#count{position:fixed;left:18px;top:14px;font-size:12px;letter-spacing:.06em;color:#888;pointer-events:none;transition:opacity .6s}
+#name{position:fixed;left:0;right:0;top:26px;text-align:center;font-size:13px;font-weight:700;letter-spacing:.1em;color:#fff;mix-blend-mode:difference;opacity:0;transition:opacity 1s;pointer-events:none}
+canvas{touch-action:none}
+/* 와이즈식 약 패키지 라벨 */
+#tip{position:fixed;pointer-events:none;width:210px;background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.12);opacity:0;transition:opacity .12s;font-family:"Helvetica Neue",Arial,"Apple SD Gothic Neo",sans-serif}
+#tip .bar{height:12px}
+#tip .in{padding:8px 12px 10px}
+#tip .brand{font-size:9px;letter-spacing:.14em;color:#888}
+#tip .en{font-size:16px;font-weight:800;line-height:1.1;margin:4px 0 6px;text-transform:uppercase}
+#tip .ko{font-size:12px;color:#333}
+#tip .dose{margin-top:8px;padding-top:6px;border-top:1px solid #e3e1da;font-size:9px;letter-spacing:.1em;color:#999;display:flex;justify-content:space-between}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="count"></div>
+<div id="name"></div>
+<div id="hint">끌어서 둘러보기 · 알약을 눌러 먹기</div>
+<button id="back" type="button" aria-label="알약 고르기: 하얀 방으로 돌아가기">
+  <svg viewBox="0 0 48 80" width="48" height="80" aria-hidden="true">
+    <rect x="3" y="3" width="42" height="74" rx="2" fill="#fff" stroke="#222" stroke-width="2.5"/>
+    <rect x="10" y="10" width="28" height="26" rx="1" fill="none" stroke="#222" stroke-width="1.5"/>
+    <rect x="10" y="42" width="28" height="28" rx="1" fill="none" stroke="#222" stroke-width="1.5"/>
+    <circle cx="37" cy="44" r="2.6" fill="#222"/>
+  </svg>
+</button>
+<div id="backTip"><div class="bar"></div><div class="in"><div class="brand">HALLUCINATION PRODUCTIONS™</div><div class="en">EXIT</div><div class="ko">알약 고르기 · 하얀 방으로 돌아가기</div></div></div>
+<div id="tip"><div class="bar"></div><div class="in"><div class="brand">HALLUCINATION PRODUCTIONS™</div><div class="en"></div><div class="ko"></div><div class="dose"><span class="no"></span><span>1 CAPSULE · TAKE ONCE</span></div></div></div>
+<div id="fade"></div>
+<script type="module">
+import * as THREE from 'three';
+{
+// ───────── 기본 설정 ─────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // 색 변환은 후처리 셰이더에서
+document.body.prepend(renderer.domElement);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 800);
+camera.rotation.order = 'YXZ';
+
+const $ = id => document.getElementById(id);
+const fadeEl = $('fade'), hintEl = $('hint'), tipEl = $('tip'), nameEl = $('name'), countEl = $('count');
+
+// 매번 같은 알약 배치가 나오도록 고정된 난수
+let seed = 20261212;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(rnd() * arr.length)];
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+}
+
+// ───────── 장면 1: 아무것도 없는 넓은 흰 방 ─────────
+const room = new THREE.Scene();
+// 그림자 없는 밝은 흰 방: 조명 대신 면마다 아주 미세하게 다른 흰색으로 벽의 위치만 알려준다
+room.add(new THREE.AmbientLight(0xffffff, 1.6));                 // 알약 색을 위한 고른 빛
+const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(1, 3, 2); room.add(key);
+// 영화 「심볼」처럼: 문도 창도 없이 눈부시게 하얀 직사각형 방
+const W = 14, D = 18, HT = 8;
+const face = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide });
+//                         오른쪽 벽     왼쪽 벽      천장          바닥          앞           뒤쪽 벽
+const roomGeo = new THREE.BoxGeometry(W, HT, D);
+const roomBox = new THREE.Mesh(roomGeo, [face(0xf2f2f2), face(0xf2f2f2), face(0xffffff), face(0xf7f7f7), face(0xfcfcfc), face(0xfcfcfc)]);
+roomBox.position.set(0, HT / 2, -4); room.add(roomBox);
+// 그림자 대신 모서리에 아주 옅은 선만: 벽이 어디서 꺾이는지 알 수 있게
+const seams = new THREE.LineSegments(new THREE.EdgesGeometry(roomGeo), new THREE.LineBasicMaterial({ color: 0xe2e2e2 }));
+seams.position.copy(roomBox.position); room.add(seams);
+
+// 흰 책상 (알약 100개가 놓일 수 있게 넓게)
+const flat = c => new THREE.MeshBasicMaterial({ color: c });
+const desk = new THREE.Group();
+const edge = flat(0xe4e4e4);
+const DW = 4, DD = 2.4;                      // 책상 크기: 4m × 2.4m (알약 사이를 넉넉하게)
+const top = new THREE.Mesh(new THREE.BoxGeometry(DW, .04, DD), [edge, edge, flat(0xffffff), edge, edge, edge]); top.position.y = .76; desk.add(top);
+[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => [sx * (DW / 2 - .05), sz * (DD / 2 - .05)]).forEach(([x, z]) => {
+  const l = new THREE.Mesh(new THREE.BoxGeometry(.04, .74, .04), flat(0xdedede)); l.position.set(x, .37, z); desk.add(l);
+});
+desk.position.z = -.1; room.add(desk);
+
+// ───────── 효과 목록 (기믹) ─────────
+// 각 효과는 이름(영문 패키지 문구), 한글 이름, 종류(cam: 시점 / fx: 화면)
+const FX = {
+  tall:    { en: 'Grow taller instantly',      ko: '키가 커지는 약',     group: 'size' },
+  small:   { en: 'Shrink to pocket size',      ko: '키가 작아지는 약',   group: 'size' },
+  rainbow: { en: 'See the rainbow',            ko: '무지개빛 약',        group: 'color' },
+  gray:    { en: 'Forget all colour',          ko: '흑백 약',           group: 'color' },
+  invert:  { en: 'See the other side',         ko: '색이 뒤집히는 약',   group: 'color' },
+  night:   { en: 'Turn day into night',        ko: '밤이 되는 약',       group: 'color' },
+  spin:    { en: 'Make the world spin',        ko: '빙글빙글 약',        group: 'roll' },
+  flip:    { en: 'Turn your life upside down', ko: '세상이 뒤집히는 약', group: 'roll' },
+  sway:    { en: 'Lose your balance',          ko: '휘청이는 약',        group: 'move' },
+  tunnel:  { en: 'Widen your view',            ko: '시야가 넓어지는 약', group: 'lens' },
+  pixel:   { en: 'Become low resolution',      ko: '픽셀이 되는 약',     group: 'uv' },
+  wave:    { en: 'Feel the waves',             ko: '일렁이는 약',        group: 'uv' },
+  kaleido: { en: 'Break into patterns',        ko: '만화경 약',          group: 'uv2' },
+  double:  { en: 'See double',                 ko: '겹쳐 보이는 약',     group: 'ghost' },
+};
+const KEYS = Object.keys(FX);
+
+// ───────── 알약 100개 ─────────
+const PALETTE = [0xff4d4d, 0xff8a3d, 0xffc928, 0x5ad46a, 0x2fb9a8, 0x3d7bff, 0x6a5cff, 0xb05cff, 0xff6fb5, 0xffffff, 0x2b2b2b, 0xe8e2d0, 0x9adfff, 0xc8f26a];
+const shapes = {
+  capsule: new THREE.CapsuleGeometry(.021, .045, 6, 14),   // 눈높이에서도 고르기 쉽게 크게
+  round:   new THREE.CylinderGeometry(.027, .027, .013, 24),
+  oval:    new THREE.SphereGeometry(.024, 18, 12),
+};
+const pills = [];
+const ROWS = 8, COLS = 13;                  // 8 × 13 = 104 자리 중 100개 사용
+for (let i = 0; i < ROWS * COLS && pills.length < 100; i++) {
+  const r = Math.floor(i / COLS), c = i % COLS;
+  // 효과 1~2개 조합 (같은 그룹끼리는 겹치지 않게)
+  const a = KEYS[pills.length % KEYS.length];
+  const fx = [a];
+  if (rnd() < .45) {
+    const b = pick(KEYS.filter(k => FX[k].group !== FX[a].group));
+    fx.push(b);
+  }
+  const strength = .6 + rnd() * .4;
+  const kind = pick(['capsule', 'capsule', 'round', 'oval']);
+  const ca = new THREE.Color(pick(PALETTE)), cb = new THREE.Color(pick(PALETTE));
+  let geo = shapes[kind].clone();
+  if (kind === 'capsule') {
+    const cols = [], pos = geo.attributes.position;
+    for (let k = 0; k < pos.count; k++) { const cc = pos.getY(k) > 0 ? ca : cb; cols.push(cc.r, cc.g, cc.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  }
+  const mat = new THREE.MeshStandardMaterial({ color: kind === 'capsule' ? 0xffffff : ca, vertexColors: kind === 'capsule', roughness: .3, emissive: 0 });
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  const x = (c - (COLS - 1) / 2) * .28 + (rnd() - .5) * .08;   // 알약 간격 넓게
+  const z = (r - (ROWS - 1) / 2) * .26 + (rnd() - .5) * .08 - .1;
+  const y = kind === 'capsule' ? .801 : kind === 'round' ? .787 : .794;
+  m.position.set(x, y, z);
+  if (kind === 'capsule') { m.rotation.z = Math.PI / 2; m.rotation.y = rnd() * Math.PI; }
+  if (kind === 'oval') { m.scale.set(1.5, .55, 1); m.rotation.y = rnd() * Math.PI; }
+  const no = String(pills.length + 1).padStart(3, '0');
+  const hex = '#' + ca.getHexString();
+  m.userData = { no, fx, strength, baseY: y, hex, taken: false };
+  room.add(m); pills.push(m);
+}
+let left = pills.length;
+const updateCount = () => countEl.textContent = `남은 알약 ${left} / ${pills.length}`;
+updateCount();
+
+// ───────── 장면 2: 익숙한 일상 공간 (동네 거리) ─────────
+// 관람자는 왼쪽 인도 위에 서서 길을 따라 앞을 바라본다
+const world = new THREE.Scene();
+world.fog = new THREE.Fog(0xdde8f1, 70, 340);
+world.add(new THREE.HemisphereLight(0xeaf4ff, 0x8a8577, 1.3));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.8); sun.position.set(-40, 80, 30); world.add(sun);
+world.add(new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, fog: false, depthWrite: false,
+  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: 'varying vec3 vP; void main(){ float h = clamp(vP.y,0.,1.); vec3 c = mix(vec3(.86,.92,.97), vec3(.36,.6,.9), pow(h,.55)); gl_FragColor = vec4(pow(c, vec3(2.2)),1.); }',
+})));
+const WX = -5.6;                                   // 관람자가 서 있는 인도 위치
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); world.add(m); return m; };
+const noiseTex = (base, dots, rep) => canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = dots[i % dots.length]; g.globalAlpha = Math.random() * .25; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+}, rep);
+const Z0 = 40, LEN = 400;                          // 길: z = 40 에서 -360 까지
+
+// 바닥, 차도, 차선, 횡단보도
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), lam(0xb9b4aa)); ground.rotation.x = -Math.PI / 2; ground.position.y = -.01; world.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(9, LEN), new THREE.MeshLambertMaterial({ map: noiseTex('#55585c', ['#2e3033', '#8a8d90'], [2, 80]) }));
+road.rotation.x = -Math.PI / 2; road.position.set(0, 0, Z0 - LEN / 2); world.add(road);
+const paint = (c) => new THREE.MeshBasicMaterial({ color: c });
+const strip = (w, l, mat, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, .012, z); world.add(m); };
+strip(.12, LEN, paint(0xf2c230), -.12, Z0 - LEN / 2); strip(.12, LEN, paint(0xf2c230), .12, Z0 - LEN / 2);   // 중앙선
+for (let z = Z0; z > Z0 - LEN; z -= 9) { strip(.12, 4, paint(0xf4f4f4), -2.3, z); strip(.12, 4, paint(0xf4f4f4), 2.3, z); }  // 차선
+for (let i = 0; i < 9; i++) strip(.5, 4, paint(0xf7f7f7), -4 + i, -12);          // 횡단보도
+
+// 인도와 연석
+const tile = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#c9c2b6'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(90,80,70,.35)'; g.lineWidth = 3;
+  for (let x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(w, x); g.stroke(); }
+  for (let i = 0; i < 1200; i++) { g.fillStyle = `rgba(60,50,40,${Math.random() * .12})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+}, [2, LEN / 2]);
+[-1, 1].forEach(s => {
+  box(4, .15, LEN, new THREE.MeshLambertMaterial({ map: tile }), s * 6.5, .075, Z0 - LEN / 2);
+  box(.2, .17, LEN, lam(0xd8d6d0), s * 4.55, .085, Z0 - LEN / 2);
+});
+
+// 건물: 창문 격자 텍스처를 건물마다 다른 색으로
+const winTex = (wall, glass) => canvasTex(128, 96, (g, w, h) => {
+  g.fillStyle = wall; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    g.fillStyle = Math.random() < .18 ? '#f7e3a1' : glass;
+    g.fillRect(8 + c * 30, 10 + r * 30, 20, 18);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(8 + c * 30, 28 + r * 30, 20, 2);
+  }
+});
+const WALLS = ['#e8dcc8', '#d9d4cc', '#c98b6b', '#efe7d6', '#b7c4cc', '#e9c9b4', '#cfd8c4', '#f2efe8', '#a9a39a'];
+const GLASS = ['#6d8aa3', '#5e7385', '#8aa6b8', '#4f5f6b'];
+const winCache = WALLS.map((w, i) => winTex(w, GLASS[i % GLASS.length]));
+[-1, 1].forEach(s => {
+  let z = Z0 - 6;
+  while (z > Z0 - LEN) {
+    const w = rand(8, 15), d = rand(10, 16), h = pick([6, 9, 12, 12, 15, 18, 24, 30, 36]);
+    const i = Math.floor(rnd() * WALLS.length);
+    const t = winCache[i].clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(h / 3)));
+    const side = new THREE.MeshLambertMaterial({ map: t }), roof = lam(0x8d8a84);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(d, h, w - .6), [side, side, roof, roof, side, side]);
+    b.position.set(s * (8.5 + d / 2), h / 2, z - w / 2); world.add(b);
+    if (h <= 9 && rnd() < .6) {                     // 1층 가게 차양
+      const aw = box(.9, .08, w - 1.2, lam(pick([0xd94b3d, 0x2f7d4f, 0x2f5fa8, 0xf0b43c])), s * 8.1, 3.1, z - w / 2);
+      aw.rotation.z = s * .25;
+    }
+    z -= w;
+  }
+});
+
+// 가로수, 가로등, 주차된 차
+const leafM = lam(0x5f9a45), leafM2 = lam(0x4d873a), trunkM = lam(0x6e5236), metal = lam(0x5b6168);
+for (let z = Z0 - 4; z > Z0 - LEN; z -= 11) [-1, 1].forEach(s => {
+  const x = s * 7.6;
+  box(.22, 3, .22, trunkM, x, 1.65, z);
+  const c1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), pick([leafM, leafM2])); c1.position.set(x, 4.2, z); world.add(c1);
+  const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), leafM2); c2.position.set(x + .6, 5.1, z - .4); world.add(c2);
+  box(1.2, .1, 1.2, lam(0x7a6a58), x, .2, z);       // 나무 틀
+});
+for (let z = Z0 - 9; z > Z0 - LEN; z -= 22) [-1, 1].forEach(s => {
+  box(.14, 7, .14, metal, s * 4.9, 3.5, z);
+  box(1.6, .1, .14, metal, s * 4.2, 6.95, z);
+  box(.6, .14, .3, new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), s * 3.5, 6.85, z);
+});
+const CARS = [0xe8e8e8, 0x2b2d31, 0xc0392b, 0x3b6fb6, 0xbfc5cc, 0xf2f2f2, 0x6b7a5e];
+const wheelG = new THREE.CylinderGeometry(.33, .33, .25, 14); wheelG.rotateZ(Math.PI / 2);
+for (let z = Z0 - 20; z > Z0 - LEN; z -= rand(9, 26)) {
+  const s = rnd() < .5 ? -1 : 1, g = new THREE.Group(), col = lam(pick(CARS));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, .7, 4.3), col); body.position.y = .65; g.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, .6, 2.2), lam(0x2c3a46)); cab.position.set(0, 1.25, -.2); g.add(cab);
+  [[-.9, 1.4], [.9, 1.4], [-.9, -1.4], [.9, -1.4]].forEach(([x, wz]) => { const wl = new THREE.Mesh(wheelG, lam(0x1b1b1b)); wl.position.set(x, .33, wz); g.add(wl); });
+  g.position.set(s * 3.4, 0, z); world.add(g);
+}
+// 신호등 (횡단보도 옆)
+[-1, 1].forEach(s => {
+  box(.16, 4.2, .16, metal, s * 4.9, 2.1, -10.5);
+  const head = box(.4, 1.1, .35, lam(0x2a2a2a), s * 4.9, 4.4, -10.5);
+  [[0xe74c3c, .3], [0xf1c40f, 0], [0x2ecc71, -.3]].forEach(([c, dy], k) => {
+    const l = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), new THREE.MeshBasicMaterial({ color: k === 2 ? c : 0x444444 }));
+    l.position.set(s * 4.9, 4.4 + dy, -10.5 + .18); world.add(l);
+  });
+});
+// 관람자 발밑의 작은 것들 (작아지는 약에서 거대하게 보임)
+const can = new THREE.Mesh(new THREE.CylinderGeometry(.033, .033, .12, 16), lam(0xd12f2f)); can.position.set(WX + .5, .21, -.9); can.rotation.z = Math.PI / 2; world.add(can);
+for (let i = 0; i < 40; i++) {
+  const p = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(.01, .03), 0), lam(pick([0x8a857c, 0x6f6a62, 0xa8a196])));
+  p.position.set(WX + rand(-1.5, 1.5), .16, rand(-2.5, 1)); world.add(p);
+}
+for (let i = 0; i < 25; i++) {
+  const lf = new THREE.Mesh(new THREE.CircleGeometry(rand(.03, .05), 5), lam(pick([0xd9a23a, 0xc9682e, 0x9c7a3c])));
+  lf.rotation.x = -Math.PI / 2; lf.rotation.z = rand(0, 6); lf.scale.y = .6; lf.position.set(WX + rand(-1.8, 1.8), .152, rand(-3, 1.5)); world.add(lf);
+}
+// 구름
+const cloudTex = canvasTex(128, 64, (g, w, h) => {
+  for (let i = 0; i < 9; i++) { const x = 20 + Math.random() * 88, y = 22 + Math.random() * 20, r = 14 + Math.random() * 16;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+});
+for (let i = 0; i < 14; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, depthWrite: false }));
+  sp.position.set(rand(-200, 200), rand(70, 130), rand(-320, -40)); sp.scale.set(rand(50, 90), rand(22, 36), 1); world.add(sp);
+}
+
+// ───────── 후처리 셰이더: 화면 효과 ─────────
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+const U = { tDiffuse: { value: rt.texture }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uExp: { value: 1.45 }, uVig: { value: .3 } };
+['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double'].forEach(k => U['u_' + k] = { value: 0 });
+const post = new THREE.ShaderMaterial({
+  uniforms: U, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig; uniform vec2 uRes;
+    uniform float u_rainbow, u_gray, u_invert, u_night, u_pixel, u_wave, u_kaleido, u_double;
+    varying vec2 vUv;
+    vec3 toSRGB(vec3 c){ return pow(max(c, 0.), vec3(1./2.2)); }
+    vec3 hue(vec3 c, float a){ const vec3 k = vec3(.57735); float ca = cos(a); return c*ca + cross(k, c)*sin(a) + k*dot(k, c)*(1.-ca); }
+    vec3 samp(vec2 uv, float o){ return vec3(texture2D(tDiffuse, uv+vec2(o,0.)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv-vec2(o,0.)).b); }
+    void main(){
+      vec2 uv = vUv, asp = vec2(uRes.x/uRes.y, 1.);
+      // 만화경: 화면을 6조각으로 접어 반복
+      vec2 p = (uv-.5)*asp; float r = length(p), a = atan(p.y, p.x) + uTime*.2;
+      float seg = 6.2832/6.; a = abs(mod(a, seg) - seg*.5);
+      uv = mix(uv, vec2(cos(a), sin(a))*r/asp + .5, u_kaleido);
+      // 일렁임
+      uv += vec2(sin(uv.y*18. + uTime*3.), cos(uv.x*16. + uTime*2.4))*.018*u_wave;
+      // 픽셀화
+      float px = mix(1., 48., u_pixel); vec2 g = px/uRes;
+      if (u_pixel > .01) uv = (floor(uv/g)+.5)*g;
+      // 무지개 일렁임 + 색 어긋남
+      uv.x += sin(uv.y*12. + uTime*2.)*.006*u_rainbow;
+      float o = .007*u_rainbow + .004*u_double;
+      vec3 c = samp(uv, o);
+      // 겹쳐 보임
+      c = mix(c, samp(uv + vec2(.035*sin(uTime*1.3), .012*cos(uTime)) * u_double, 0.), .5*u_double);
+      c = c*uExp/(1. + (uExp-1.)*c*.15);                            // 노출 (1이면 원래 색 그대로)
+      c = toSRGB(c);
+      c *= 1. - uVig*pow(length(vUv-.5)*1.3, 2.);                   // 가장자리 살짝 어둡게
+      vec3 rb = hue(c, (uv.x*1.4 + uv.y)*6.2832 + uTime*1.5);
+      vec3 band = .55 + .45*cos(6.2832*(uv.x*.7 + uv.y*.5 - uTime*.15 + vec3(0., .33, .67)));
+      c = mix(c, mix(rb, c*band*1.5, .45), u_rainbow*.9);
+      c = mix(c, 1.-c, u_invert);                                    // 색 반전
+      c = mix(c, c*vec3(.18,.24,.5) + vec3(0.,.01,.04), u_night);   // 밤
+      c = mix(c, vec3(dot(c, vec3(.299,.587,.114))), u_gray);       // 흑백
+      gl_FragColor = vec4(c, 1.);
+    }`,
+});
+
+// ───────── 카메라 모드: 휴대폰·노트북 카메라에 비친 실제 공간을 비튼다 ─────────
+// 카메라를 쓸 수 없거나 거절하면 위의 3D 거리로 대신 보여줌. 주소 끝에 ?cam=0 을 붙이면 카메라를 쓰지 않음
+const video = document.createElement('video');
+video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
+let camOn = false, camTried = false, camMirror = false;
+const camTex = new THREE.VideoTexture(video);
+const camU = { tCam: { value: camTex }, uRes: U.uRes, uVid: { value: new THREE.Vector2(16, 9) }, uZoom: { value: 1 }, uRot: { value: 0 }, uBarrel: { value: 0 }, uMirror: { value: 0 }, uPan: { value: new THREE.Vector2() } };
+const camMat = new THREE.ShaderMaterial({
+  uniforms: camU, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `
+    uniform sampler2D tCam; uniform vec2 uRes, uVid, uPan; uniform float uZoom, uRot, uBarrel, uMirror;
+    varying vec2 vUv;
+    void main(){
+      float A = uRes.x/uRes.y, V = uVid.x/uVid.y;
+      vec2 q = (vUv-.5)*vec2(A, 1.);
+      q *= 1. + uBarrel*dot(q, q);                                   // 볼록 렌즈처럼 휘어짐
+      float c = cos(-uRot), s = sin(-uRot); q = mat2(c, -s, s, c)*q;  // 화면 회전
+      q = q/uZoom + uPan;                                            // 확대·축소
+      vec2 p = q/vec2(A, 1.);
+      p *= A > V ? vec2(1., V/A) : vec2(A/V, 1.);                    // 화면을 꽉 채우도록 맞춤
+      if (uMirror > .5) p.x = -p.x;
+      vec2 uv = p + .5;
+      uv = abs(mod(uv + 1., 2.) - 1.);                               // 화면 밖은 거울처럼 이어 붙임
+      vec3 col = texture2D(tCam, uv).rgb;
+      gl_FragColor = vec4(pow(col, vec3(2.2)), 1.);                  // 뒤의 후처리와 색 공간 맞춤
+    }`,
+});
+const camScene = new THREE.Scene(); camScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), camMat));
+async function startCam() {
+  if (camTried) return; camTried = true;
+  if (new URLSearchParams(location.search).get('cam') === '0' || !navigator.mediaDevices?.getUserMedia) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    const st = stream.getVideoTracks()[0].getSettings();
+    camMirror = st.facingMode !== 'environment';                  // 셀카 카메라면 거울처럼 좌우 반전
+    camU.uMirror.value = camMirror ? 1 : 0;
+    camU.uVid.value.set(video.videoWidth || 16, video.videoHeight || 9);
+    camOn = true;
+  } catch (err) { camOn = false; }                                 // 거절하거나 막히면 3D 거리 사용
+}
+const postScene = new THREE.Scene();
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  const pr = renderer.getPixelRatio();
+  rt.setSize(innerWidth * pr, innerHeight * pr);
+  U.uRes.value.set(innerWidth * pr, innerHeight * pr);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ───────── 상태 · 입력 ─────────
+let state = 'room', scene = room, active = null, tStart = 0, hovered = null;
+const RAMP = 3;                                    // 환각이 차오르는 시간(초). 이후엔 버튼을 누를 때까지 유지
+const EYE = 1.6;                                   // 눈높이
+const mouse = new THREE.Vector2(9, 9);
+const ray = new THREE.Raycaster(); ray.far = 6;   // 6m 안의 알약만 고를 수 있음
+
+// 1인칭 시점: 제자리에 서서 바라보는 방향(yaw: 좌우, pitch: 위아래)만 바꿈
+const me = new THREE.Vector3(0, EYE, 1.4);        // 책상 바로 앞에 서 있음 (책상 앞 모서리 1.1m)
+let yaw = 0, pitch = Math.atan2(.78 - EYE, me.z - .25);   // 책상 위 알약들을 내려다보는 각도
+
+// 드래그하면 둘러보기, 살짝 눌렀다 떼면 알약 먹기
+let drag = null, saved = null;
+addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; });
+addEventListener('pointermove', ev => {
+  mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  const tx = Math.min(ev.clientX + 16, innerWidth - 220), ty = Math.min(ev.clientY + 16, innerHeight - 150);
+  tipEl.style.left = tx + 'px'; tipEl.style.top = ty + 'px';
+  if (drag) {
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = ev.clientX; drag.y = ev.clientY;
+    yaw -= dx * .004; pitch = THREE.MathUtils.clamp(pitch - dy * .004, -1.4, 1.4);
+  }
+});
+addEventListener('pointerup', ev => {
+  const wasClick = drag && drag.moved < 6; drag = null;
+  if (!wasClick || state !== 'room') return;
+  mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  const p = hitPill(); if (p) take(p);
+});
+addEventListener('pointercancel', () => drag = null);
+const hitPill = () => { ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(pills.filter(p => !p.userData.taken), false)[0]; return h ? h.object : null; };
+
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && state === 'world') wake(); });
+// 오른쪽 아래 '알약 고르기' 버튼: 누를 때까지 환각이 계속됨
+const backBtn = $('back');
+['pointerdown', 'pointerup'].forEach(t => backBtn.addEventListener(t, ev => ev.stopPropagation()));
+backBtn.addEventListener('click', () => { backTip.classList.remove('on'); wake(); });
+const backTip = $('backTip');
+['pointerenter', 'focus'].forEach(t => backBtn.addEventListener(t, () => backTip.classList.add('on')));
+['pointerleave', 'blur'].forEach(t => backBtn.addEventListener(t, () => backTip.classList.remove('on')));
+let tipTimer = 0;
+let spinA = 0;
+
+function showTip(p) {
+  const d = p.userData;
+  tipEl.querySelector('.bar').style.background = d.hex === '#ffffff' ? '#ddd' : d.hex;
+  tipEl.querySelector('.en').textContent = d.fx.map(k => FX[k].en).join(' + ');
+  tipEl.querySelector('.ko').textContent = d.fx.map(k => FX[k].ko).join(' + ');
+  tipEl.querySelector('.no').textContent = 'No.' + d.no;
+}
+
+const fade = on => fadeEl.style.opacity = on ? 1 : 0;
+function take(p) {
+  startCam();                                       // 첫 알약을 누를 때 카메라 허락을 물어봄
+  state = 'swallow'; active = p.userData;
+  p.userData.taken = true; p.visible = false; left--; updateCount();
+  tipEl.style.opacity = 0; hintEl.style.opacity = 0; countEl.style.opacity = 0; document.body.style.cursor = '';
+  fade(true);
+  saved = { yaw, pitch };
+  setTimeout(() => {
+    scene = world; state = 'world'; tStart = performance.now() / 1000;
+    pitch = 0; yaw = 0; spinA = 0;    // 환각 세계에서는 정면을 보며 시작
+    backBtn.classList.add('on');
+    // 휴대폰처럼 커서가 없는 화면에서도 알 수 있게 처음 나타날 때 잠깐 설명을 보여줌
+    if (matchMedia('(hover: none)').matches) { backTip.classList.add('on'); clearTimeout(tipTimer); tipTimer = setTimeout(() => backTip.classList.remove('on'), 2500); }
+    nameEl.textContent = active.fx.map(k => FX[k].en.toUpperCase()).join(' + ');
+    nameEl.style.opacity = 1; setTimeout(() => nameEl.style.opacity = 0, 2500);
+    fade(false);
+  }, 900);
+}
+function wake() {
+  if (state !== 'world') return;
+  state = 'waking'; fade(true); backBtn.classList.remove('on');
+  setTimeout(() => {
+    scene = room; state = 'room'; active = null;
+    if (saved) { yaw = saved.yaw; pitch = saved.pitch; }   // 약 먹기 직전 보던 방향으로 깨어남
+    for (const k in U) if (k.startsWith('u_')) U[k].value = 0;
+    if (left === 0) { pills.forEach(p => { p.userData.taken = false; p.visible = true; }); left = pills.length; updateCount(); }
+    hintEl.style.opacity = 1; countEl.style.opacity = 1; fade(false);
+  }, 900);
+}
+
+const ease = x => x * x * (3 - 2 * x);
+const intensity = t => ease(Math.min(t / RAMP, 1));
+
+// ───────── 매 프레임 ─────────
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05), now = performance.now() / 1000;
+  U.uTime.value = now;
+
+  U.uExp.value = 1;
+  U.uVig.value = scene === room ? 0 : .12;   // 흰 방에서는 가장자리 어둡게 하지 않음
+  if (scene === room) {
+    camera.fov = 60;
+    camera.position.copy(me);
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    if (state === 'room') {
+      const h = drag && drag.moved > 6 ? null : hitPill();
+      hovered = h;
+      if (h) showTip(h);
+      tipEl.style.opacity = h ? 1 : 0;
+      document.body.style.cursor = h ? 'pointer' : '';
+    }
+    for (const p of pills) {
+      const on = p === hovered, d = p.userData;
+      p.position.y += ((on ? d.baseY + .025 : d.baseY) - p.position.y) * .25;
+      p.material.emissive.setHex(on ? 0x2a2a2a : 0);
+    }
+  } else {
+    const t = now - tStart;
+    const e = intensity(t) * (active ? active.strength : 1);
+    const has = k => active && active.fx.includes(k);
+    // 환각 세계에서도 둘러볼 수 있음. 아래 값은 그 위에 더해지는 약 효과
+    let eye = 1.75, dPitch = 0, dYaw = 0, roll = 0, fov = 70;
+    if (has('tall'))   { eye = THREE.MathUtils.lerp(1.75, 30, e); dPitch -= .55 * e; fov += 12 * e; }
+    if (has('small'))  { eye = THREE.MathUtils.lerp(1.75, .19, e); dPitch += .08 * e; fov -= 10 * e; }
+    if (has('spin'))   { spinA += dt * 1.4 * e; roll += spinA + Math.sin(now * 2.3) * .15 * e; }   // 버튼 누를 때까지 계속 돎
+    if (has('flip'))   roll += Math.PI * intensity(t);   // 세기와 상관없이 완전히 뒤집힘
+    if (has('sway'))   { dYaw += Math.sin(now * 1.3) * .5 * e; dPitch += Math.sin(now * 1.7) * .2 * e; roll += Math.sin(now * .9) * .3 * e; }
+    if (has('tunnel')) fov += 75 * e;
+    ['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double'].forEach(k => U['u_' + k].value = has(k) ? e : 0);
+    // 카메라 모드일 때: 같은 약 효과를 실제 영상에 적용
+    let zoom = 1;
+    if (has('tall'))   zoom *= 1 - .55 * e;             // 키가 커지면 세상이 작고 멀어 보임
+    if (has('small'))  zoom *= 1 + 2.5 * e;             // 작아지면 눈앞이 거대해짐
+    if (has('tunnel')) zoom *= 1 - .3 * e;
+    camU.uZoom.value = zoom; camU.uRot.value = roll; camU.uBarrel.value = has('tunnel') ? 1.6 * e : 0;
+    camU.uPan.value.set(-(yaw + dYaw) * .5, (pitch + dPitch) * .5);   // 끌면 영상 안을 둘러보듯 이동
+    camera.fov = fov;
+    camera.position.set(WX, eye, 0);
+    camera.rotation.set(THREE.MathUtils.clamp(pitch + dPitch, -1.5, 1.5), yaw + dYaw, roll);
+  }
+  camera.updateProjectionMatrix();
+  renderer.setRenderTarget(rt);
+  if (scene === world && camOn) renderer.render(camScene, postCam); else renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  requestAnimationFrame(frame);
+}
+fade(false);
+frame();
+}
+</script>
+</body>
+</html>
