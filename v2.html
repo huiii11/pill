@@ -117,8 +117,6 @@ desk.position.z = -.1; room.add(desk);
 // ───────── 효과 목록 (기믹) ─────────
 // 각 효과는 이름(영문 패키지 문구), 한글 이름, 종류(cam: 시점 / fx: 화면)
 const FX = {
-  tall:    { en: 'Grow taller instantly',      ko: '키가 커지는 약',     group: 'size' },
-  small:   { en: 'Shrink to pocket size',      ko: '키가 작아지는 약',   group: 'size' },
   rainbow: { en: 'See the rainbow',            ko: '무지개빛 약',        group: 'color' },
   gray:    { en: 'Forget all colour',          ko: '흑백 약',           group: 'color' },
   invert:  { en: 'See the other side',         ko: '색이 뒤집히는 약',   group: 'color' },
@@ -518,19 +516,13 @@ function frame() {
     const has = k => active && active.fx.includes(k);
     // 환각 세계에서도 둘러볼 수 있음. 아래 값은 그 위에 더해지는 약 효과
     let eye = 1.75, dPitch = 0, dYaw = 0, roll = 0, fov = 70;
-    if (has('tall'))   { eye = THREE.MathUtils.lerp(1.75, 30, e); dPitch -= .55 * e; fov += 12 * e; }
-    if (has('small'))  { eye = THREE.MathUtils.lerp(1.75, .19, e); dPitch += .08 * e; fov -= 10 * e; }
     if (has('spin'))   { spinA += dt * 1.4 * e; roll += spinA + Math.sin(now * 2.3) * .15 * e; }   // 버튼 누를 때까지 계속 돎
     if (has('flip'))   roll += Math.PI * intensity(t);   // 세기와 상관없이 완전히 뒤집힘
     if (has('sway'))   { dYaw += Math.sin(now * 1.3) * .5 * e; dPitch += Math.sin(now * 1.7) * .2 * e; roll += Math.sin(now * .9) * .3 * e; }
     if (has('tunnel')) fov += 75 * e;
     ['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double'].forEach(k => U['u_' + k].value = has(k) ? e : 0);
     // 카메라 모드일 때: 같은 약 효과를 실제 영상에 적용
-    let zoom = 1;
-    if (has('tall'))   zoom *= 1 - .55 * e;             // 키가 커지면 세상이 작고 멀어 보임
-    if (has('small'))  zoom *= 1 + 2.5 * e;             // 작아지면 눈앞이 거대해짐
-    if (has('tunnel')) zoom *= 1 - .3 * e;
-    camU.uZoom.value = zoom; camU.uRot.value = roll; camU.uBarrel.value = has('tunnel') ? 1.6 * e : 0;
+    camU.uZoom.value = 1; camU.uRot.value = roll; camU.uBarrel.value = has('tunnel') ? 1.6 * e : 0;
     camU.uPan.value.set(-(yaw + dYaw) * .5, (pitch + dPitch) * .5);   // 끌면 영상 안을 둘러보듯 이동
     camera.fov = fov;
     camera.position.set(WX, eye, 0);
