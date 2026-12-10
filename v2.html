@@ -152,6 +152,18 @@ const FX = {
   halftone:{ en: 'Become a printed page',      ko: '인쇄물이 되는 약',   group: 'style' },
 };
 const KEYS = Object.keys(FX);
+// 알약 100개가 모두 다른 효과를 갖도록: 한 가지 효과 24개 + 서로 겹치지 않는 두 가지 조합 76개
+// 같은 종류끼리는 섞지 않고, 화면 전체를 덮는 효과(네온·인쇄물)는 색 효과와 섞지 않음 (섞으면 색 효과가 안 보임)
+const clash = (a, b) => FX[a].group === FX[b].group || [FX[a].group, FX[b].group].sort().join() === 'color,style';
+const PAIRS = [];
+for (let i = 0; i < KEYS.length; i++) for (let j = i + 1; j < KEYS.length; j++) if (!clash(KEYS[i], KEYS[j])) PAIRS.push([KEYS[i], KEYS[j]]);
+const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+const used = Object.fromEntries(KEYS.map(k => [k, 1])), pool = shuffle(PAIRS), chosen = [];
+while (chosen.length < 100 - KEYS.length) {                 // 모든 효과가 고르게 나오도록 덜 쓰인 효과부터 짝지음
+  let bi = 0; for (let i = 1; i < pool.length; i++) if (used[pool[i][0]] + used[pool[i][1]] < used[pool[bi][0]] + used[pool[bi][1]]) bi = i;
+  const [pr] = pool.splice(bi, 1); used[pr[0]]++; used[pr[1]]++; chosen.push(pr);
+}
+const COMBOS = shuffle([...KEYS.map(k => [k]), ...chosen]);
 
 // ───────── 알약 100개 ─────────
 const PALETTE = [0xff4d4d, 0xff8a3d, 0xffc928, 0x5ad46a, 0x2fb9a8, 0x3d7bff, 0x6a5cff, 0xb05cff, 0xff6fb5, 0xffffff, 0x2b2b2b, 0xe8e2d0, 0x9adfff, 0xc8f26a];
@@ -164,13 +176,8 @@ const pills = [];
 const ROWS = 8, COLS = 13;                  // 8 × 13 = 104 자리 중 100개 사용
 for (let i = 0; i < ROWS * COLS && pills.length < 100; i++) {
   const r = Math.floor(i / COLS), c = i % COLS;
-  // 효과 1~2개 조합 (같은 그룹끼리는 겹치지 않게)
-  const a = KEYS[pills.length % KEYS.length];
-  const fx = [a];
-  if (rnd() < .45) {
-    const b = pick(KEYS.filter(k => FX[k].group !== FX[a].group));
-    fx.push(b);
-  }
+  // 효과 조합: 알약마다 모두 다름 (COMBOS 참고)
+  const fx = COMBOS[pills.length].slice();
   const strength = .85 + rnd() * .15;          // 효과 세기 (약해 보이지 않게 높게)
   const kind = pick(['capsule', 'capsule', 'round', 'oval']);
   const ca = new THREE.Color(pick(PALETTE)), cb = new THREE.Color(pick(PALETTE));
