@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script>(()=>{const u=new URL(location.href);if(!u.searchParams.has('t')){u.searchParams.set('t',Date.now());location.replace(u.href);}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <title>환각 v2</title>
 <style>
 /* VOICE: 아무것도 없는 하얀 방, 조용한 약국
@@ -22,30 +23,30 @@ canvas{display:block}
 #back:focus-visible{outline:2px solid #3d7bff;outline-offset:4px}
 #back svg{display:block}
 /* 문 버튼 라벨: 알약 라벨과 같은 모양 */
-#backTip{position:fixed;right:84px;bottom:30px;width:190px;background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.12);opacity:0;transition:opacity .12s;pointer-events:none;font-family:"Helvetica Neue",Arial,"Apple SD Gothic Neo",sans-serif}
+#backTip{position:fixed;right:84px;bottom:30px;width:190px;background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.12);opacity:0;transition:opacity .12s;pointer-events:none;font-family:"Helvetica Neue",Arial,"Pretendard","Apple SD Gothic Neo",sans-serif}
 #backTip.on{opacity:1}
 #backTip .bar{height:12px;background:#222}
 #backTip .in{padding:8px 12px 10px}
 #backTip .brand{font-size:9px;letter-spacing:.14em;color:#888}
 #backTip .en{font-size:16px;font-weight:800;line-height:1.1;margin:4px 0 6px}
-#backTip .ko{font-size:12px;color:#333}
+#backTip .ko{font-family:"Pretendard","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#333}
 #hint{position:fixed;left:0;right:0;bottom:22px;text-align:center;font-size:14px;color:#555;pointer-events:none;transition:opacity .6s}
 #count{position:fixed;left:18px;top:14px;font-size:12px;letter-spacing:.06em;color:#888;pointer-events:none;transition:opacity .6s}
 /* 환각 중 위에 떠 있는 약 라벨 */
-#name{position:fixed;left:50%;top:16px;transform:translateX(-50%);min-width:220px;max-width:calc(100vw - 32px);background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;transition:opacity .8s;pointer-events:none;font-family:"Helvetica Neue",Arial,"Apple SD Gothic Neo",sans-serif}
+#name{position:fixed;left:50%;top:16px;transform:translateX(-50%);min-width:220px;max-width:calc(100vw - 32px);background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;transition:opacity .8s;pointer-events:none;font-family:"Helvetica Neue",Arial,"Pretendard","Apple SD Gothic Neo",sans-serif}
 #name.on{opacity:1}
 #name .bar{height:10px}
 #name .in{padding:7px 12px 9px}
 #name .en{font-size:15px;font-weight:800;line-height:1.15;text-transform:uppercase}
-#name .ko{font-size:12px;color:#333;margin-top:3px}
+#name .ko{font-family:"Pretendard","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#333;margin-top:3px}
 canvas{touch-action:none}
 /* 와이즈식 약 패키지 라벨 */
-#tip{position:fixed;pointer-events:none;width:210px;background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.12);opacity:0;transition:opacity .12s;font-family:"Helvetica Neue",Arial,"Apple SD Gothic Neo",sans-serif}
+#tip{position:fixed;pointer-events:none;width:210px;background:#fbfaf6;border:1px solid #ddd;box-shadow:0 6px 20px rgba(0,0,0,.12);opacity:0;transition:opacity .12s;font-family:"Helvetica Neue",Arial,"Pretendard","Apple SD Gothic Neo",sans-serif}
 #tip .bar{height:12px}
 #tip .in{padding:8px 12px 10px}
 #tip .brand{font-size:9px;letter-spacing:.14em;color:#888}
 #tip .en{font-size:16px;font-weight:800;line-height:1.1;margin:4px 0 6px;text-transform:uppercase}
-#tip .ko{font-size:12px;color:#333}
+#tip .ko{font-family:"Pretendard","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#333}
 #tip .dose{margin-top:8px;padding-top:6px;border-top:1px solid #e3e1da;font-size:9px;letter-spacing:.1em;color:#999;display:flex;justify-content:space-between}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -137,6 +138,18 @@ const FX = {
   wave:    { en: 'Feel the waves',             ko: '일렁이는 약',        group: 'uv' },
   kaleido: { en: 'Break into patterns',        ko: '만화경 약',          group: 'uv2' },
   double:  { en: 'See double',                 ko: '겹쳐 보이는 약',     group: 'ghost' },
+  tall:    { en: 'Grow ten feet tall',         ko: '키가 커지는 약',     group: 'height' },
+  short:   { en: 'Shrink to the size of an ant', ko: '키가 작아지는 약', group: 'height' },
+  fisheye: { en: 'See everything at once',     ko: '어안 렌즈 약',       group: 'lens' },
+  pinch:   { en: 'Shrink your worries',        ko: '오목 렌즈 약',       group: 'lens' },
+  swirl:   { en: 'Get swept away',             ko: '소용돌이 약',        group: 'uv' },
+  mirror:  { en: 'Meet your other half',       ko: '거울 세상 약',       group: 'uv2' },
+  thermal: { en: 'See the heat',               ko: '열화상 약',          group: 'color' },
+  sepia:   { en: 'Remember the old days',      ko: '옛날 사진 약',       group: 'color' },
+  pop:     { en: 'Live in a comic book',       ko: '팝아트 약',          group: 'color' },
+  under:   { en: 'Breathe underwater',         ko: '물속에 잠기는 약',   group: 'color' },
+  neon:    { en: 'Glow in the dark',           ko: '네온 약',            group: 'style' },
+  halftone:{ en: 'Become a printed page',      ko: '인쇄물이 되는 약',   group: 'style' },
 };
 const KEYS = Object.keys(FX);
 
@@ -311,13 +324,16 @@ for (let i = 0; i < 14; i++) {
 // ───────── 후처리 셰이더: 화면 효과 ─────────
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
 const U = { tDiffuse: { value: rt.texture }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uExp: { value: 1.45 }, uVig: { value: .3 } };
-['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double', 'bulge'].forEach(k => U['u_' + k] = { value: 0 });
+['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double', 'bulge', 'pinch', 'swirl', 'mirror', 'thermal', 'sepia', 'pop', 'under', 'neon', 'halftone', 'fish'].forEach(k => U['u_' + k] = { value: 0 });
 const post = new THREE.ShaderMaterial({
   uniforms: U, depthTest: false, depthWrite: false,
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig; uniform vec2 uRes;
     uniform float u_rainbow, u_gray, u_invert, u_night, u_pixel, u_wave, u_kaleido, u_double, u_bulge;
+    uniform float u_fish, u_pinch, u_swirl, u_mirror, u_thermal, u_sepia, u_pop, u_under, u_neon, u_halftone;
+    float lum(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
+    float hsh(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     varying vec2 vUv;
     vec3 toSRGB(vec3 c){ return pow(max(c, 0.), vec3(1./2.2)); }
     vec3 hue(vec3 c, float a){ const vec3 k = vec3(.57735); float ca = cos(a); return c*ca + cross(k, c)*sin(a) + k*dot(k, c)*(1.-ca); }
@@ -327,6 +343,17 @@ const post = new THREE.ShaderMaterial({
       // 볼록 렌즈: 화면 가운데를 공처럼 크게 부풀림
       vec2 bq = (uv-.5)*asp; float br = length(bq), BR = .6;
       if (u_bulge > .001 && br < BR) uv = bq*pow(br/BR, 2.2*u_bulge)/asp + .5;
+      // 어안 렌즈: 가장자리가 둥글게 휘어짐
+      float fo = 0.; { vec2 f = (uv-.5)*asp; vec2 u2 = f*(1. + .55*u_fish*dot(f, f))/asp + .5; fo = step(.001, u_fish)*smoothstep(.995, 1.01, max(abs(u2.x-.5), abs(u2.y-.5))*2.); uv = clamp(u2, 0., 1.); }
+      // 오목 렌즈: 가운데가 쏙 작아짐
+      if (u_pinch > .001 && br < BR) uv = bq*(1. + 3.2*u_pinch*pow(1. - br/BR, 1.6))/asp + .5;
+      // 소용돌이
+      { vec2 s = (uv-.5)*asp; float sr = length(s), SR = .75;
+        if (u_swirl > .001 && sr < SR) { float k = u_swirl*(3.2 + .8*sin(uTime*.8))*pow(1. - sr/SR, 2.); float cs = cos(k), sn = sin(k); uv = mat2(cs, -sn, sn, cs)*s/asp + .5; } }
+      // 거울 세상: 오른쪽 절반이 왼쪽을 비춤
+      { float f = mix(1.001, .5, u_mirror); if (uv.x > f) uv.x = 2.*f - uv.x; }
+      // 물속: 느리게 출렁임
+      uv += vec2(sin(uv.y*7. + uTime*1.1), cos(uv.x*6. + uTime*.9))*.009*u_under;
       // 만화경: 화면을 6조각으로 접어 반복
       vec2 p = (uv-.5)*asp; float r = length(p), a = atan(p.y, p.x) + uTime*.2;
       float seg = 6.2832/6.; a = abs(mod(a, seg) - seg*.5);
@@ -351,6 +378,33 @@ const post = new THREE.ShaderMaterial({
       c = mix(c, 1.-c, u_invert);                                    // 색 반전
       c = mix(c, c*vec3(.18,.24,.5) + vec3(0.,.01,.04), u_night);   // 밤
       c = mix(c, vec3(dot(c, vec3(.299,.587,.114))), u_gray);       // 흑백
+      float L = lum(c);
+      // 열화상
+      vec3 th = L < .25 ? mix(vec3(0.,0.,.15), vec3(.35,0.,.6), L/.25) : L < .5 ? mix(vec3(.35,0.,.6), vec3(.95,.1,.1), (L-.25)/.25) : L < .75 ? mix(vec3(.95,.1,.1), vec3(1.,.85,0.), (L-.5)/.25) : mix(vec3(1.,.85,0.), vec3(1.), (L-.75)/.25);
+      c = mix(c, th, u_thermal);
+      // 옛날 사진: 세피아 + 필름 잡티
+      vec3 sp = vec3(L*1.07 + .06, L*.9 + .03, L*.68) + (hsh(vUv*uRes + floor(uTime*12.)) - .5)*.12;
+      sp *= 1. - .6*pow(length(vUv-.5)*1.4, 2.);
+      c = mix(c, sp, u_sepia);
+      // 팝아트: 색을 몇 단계로 뭉개고 진하게
+      vec3 pp = floor(mix(vec3(L), c, 1.8)*4. + .5)/4.;
+      c = mix(c, clamp(pp, 0., 1.), u_pop);
+      // 물속: 푸른 초록빛 + 일렁이는 빛
+      float cau = pow(.5 + .5*sin(uv.x*23. + uTime*1.3 + 2.*sin(uv.y*17. + uTime*.7))*sin(uv.y*19. - uTime + 2.*sin(uv.x*13.)), 3.)*.35;
+      c = mix(c, c*vec3(.35,.75,.85) + vec3(0.,.06,.1) + cau*vec3(.6,.9,1.), u_under);
+      // 네온: 윤곽선만 빛남
+      vec2 tx = 1.5/uRes;
+      float gx = lum(texture2D(tDiffuse, uv+vec2(tx.x,0.)).rgb) - lum(texture2D(tDiffuse, uv-vec2(tx.x,0.)).rgb);
+      float gy = lum(texture2D(tDiffuse, uv+vec2(0.,tx.y)).rgb) - lum(texture2D(tDiffuse, uv-vec2(0.,tx.y)).rgb);
+      float ed = clamp(length(vec2(gx, gy))*6., 0., 1.);
+      vec3 ne = ed*(.55 + .45*cos(6.2832*(uv.y*.8 + uTime*.2 + vec3(0., .33, .67))))*1.6;
+      c = mix(c, ne, u_neon);
+      // 인쇄물: 망점
+      vec2 cell = vec2(10.); vec2 gp = vUv*uRes; vec2 cc = (floor(gp/cell)+.5)*cell;
+      float dl = lum(c); float rad = sqrt(1. - clamp(dl, 0., 1.))*cell.x*.62;
+      float dot_ = 1. - smoothstep(rad - .8, rad + .8, length(gp - cc));
+      c = mix(c, mix(vec3(.97,.95,.9), vec3(.08,.1,.25), dot_), u_halftone);
+      c *= 1. - fo;                                                  // 어안 렌즈 밖은 검게
       gl_FragColor = vec4(c, 1.);
     }`,
 });
@@ -385,6 +439,7 @@ const camMat = new THREE.ShaderMaterial({
 });
 const camScene = new THREE.Scene(); camScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), camMat));
 async function startCam() {
+  return;                                           // 카메라 버전은 쓰지 않음: 항상 3D 거리
   if (camTried) return; camTried = true;
   if (new URLSearchParams(location.search).get('cam') === '0' || !navigator.mediaDevices?.getUserMedia) return;
   try {
@@ -553,10 +608,14 @@ function frame() {
     const has = k => active && active.fx.includes(k);
     // 환각 세계에서도 둘러볼 수 있음. 아래 값은 그 위에 더해지는 약 효과
     let eye = 1.75, dPitch = 0, dYaw = 0, roll = 0, fov = 70;
+    if (has('tall'))    { eye = THREE.MathUtils.lerp(1.75, 16, e); dPitch -= .6 * e; }          // 거인이 되어 거리를 내려다봄
+    if (has('short'))   { eye = THREE.MathUtils.lerp(1.75, .09, e); dPitch += .28 * e; fov += 12 * e; }   // 개미만큼 작아져 올려다봄
+    if (has('fisheye')) fov = THREE.MathUtils.lerp(fov, 125, e);
+    U.u_fish.value = has('fisheye') ? e : 0;
     if (has('spin'))   { spinA += dt * 1.4 * e; roll += spinA + Math.sin(now * 2.3) * .15 * e; }   // 버튼 누를 때까지 계속 돎
     if (has('flip'))   roll += Math.PI * intensity(t);   // 세기와 상관없이 완전히 뒤집힘
     if (has('sway'))   { dYaw += Math.sin(now * 1.3) * .5 * e; dPitch += Math.sin(now * 1.7) * .2 * e; roll += Math.sin(now * .9) * .3 * e; }
-    ['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double'].forEach(k => U['u_' + k].value = has(k) ? e : 0);
+    ['rainbow', 'gray', 'invert', 'night', 'pixel', 'wave', 'kaleido', 'double', 'pinch', 'swirl', 'mirror', 'thermal', 'sepia', 'pop', 'under', 'neon', 'halftone'].forEach(k => U['u_' + k].value = has(k) ? e : 0);
     // 카메라 모드일 때: 같은 약 효과를 실제 영상에 적용
     camU.uZoom.value = 1; camU.uRot.value = roll; camU.uBarrel.value = 0;
     U.u_bulge.value = has('tunnel') ? e : 0;           // 볼록 렌즈: 가운데를 크게 부풀림
