@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>환각 v2</title>
 <style>
 /* VOICE: 아무것도 없는 하얀 방, 조용한 약국
@@ -51,7 +51,7 @@ canvas{touch-action:none}
 <body>
 <div id="count"></div>
 <div id="name"><div class="bar"></div><div class="in"><div class="en"></div><div class="ko"></div></div></div>
-<div id="hint">끌어서 둘러보기 · 알약을 눌러 먹기</div>
+<div id="hint">끌어서 둘러보기 · 두 손가락으로 확대 · 알약을 눌러 먹기</div>
 <button id="back" type="button" aria-label="알약 고르기: 하얀 방으로 돌아가기">
   <svg viewBox="0 0 48 80" width="48" height="80" aria-hidden="true">
     <rect x="3" y="3" width="42" height="74" rx="2" fill="#fff" stroke="#222" stroke-width="2.5"/>
@@ -421,7 +421,30 @@ let yaw = 0, pitch = Math.atan2(.78 - EYE, me.z - .25);   // 책상 위 알약�
 
 // 드래그하면 둘러보기, 살짝 눌렀다 떼면 알약 먹기
 let drag = null, saved = null;
-addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; });
+// 두 손가락으로 벌리면 확대(하얀 방에서만). 트랙패드 핀치·마우스 휠도 확대/축소
+let roomFov = 60, pinch = null; const touches = new Map();
+const FOV_MIN = 15, FOV_MAX = 60;
+const pDist = () => { const a = [...touches.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
+addEventListener('pointerdown', ev => {
+  touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (touches.size === 2) { pinch = { d: pDist(), fov: roomFov }; drag = null; return; }
+  if (touches.size > 2) return;
+  drag = { x: ev.clientX, y: ev.clientY, moved: 0 };
+});
+addEventListener('pointermove', ev => {
+  if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (pinch && touches.size >= 2 && state === 'room') {
+    roomFov = THREE.MathUtils.clamp(pinch.fov * pinch.d / Math.max(pDist(), 1), FOV_MIN, FOV_MAX);
+  }
+});
+const endTouch = ev => { touches.delete(ev.pointerId); if (touches.size < 2 && pinch) { pinch = null; drag = null; } };
+addEventListener('pointerup', endTouch); addEventListener('pointercancel', endTouch);
+addEventListener('wheel', ev => {
+  if (state !== 'room') return;
+  ev.preventDefault();
+  roomFov = THREE.MathUtils.clamp(roomFov * Math.exp(ev.deltaY * (ev.ctrlKey ? .01 : .0015)), FOV_MIN, FOV_MAX);
+}, { passive: false });
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 addEventListener('pointermove', ev => {
   mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
   const tx = Math.min(ev.clientX + 16, innerWidth - 220), ty = Math.min(ev.clientY + 16, innerHeight - 150);
@@ -429,7 +452,7 @@ addEventListener('pointermove', ev => {
   if (drag) {
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = ev.clientX; drag.y = ev.clientY;
-    yaw -= dx * .004; pitch = THREE.MathUtils.clamp(pitch - dy * .004, -1.4, 1.4);
+    const k = .004 * (scene === room ? roomFov / 60 : 1); yaw -= dx * k; pitch = THREE.MathUtils.clamp(pitch - dy * k, -1.4, 1.4);
   }
 });
 addEventListener('pointerup', ev => {
@@ -506,7 +529,7 @@ function frame() {
   U.uExp.value = 1;
   U.uVig.value = scene === room ? 0 : .12;   // 흰 방에서는 가장자리 어둡게 하지 않음
   if (scene === room) {
-    camera.fov = 60;
+    camera.fov = roomFov;
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
