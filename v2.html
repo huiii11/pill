@@ -173,7 +173,7 @@ const shapes = {
   oval:    new THREE.SphereGeometry(.024, 18, 12),
 };
 const pills = [];
-const ROWS = 8, COLS = 13;                  // 8 × 13 = 104 자리 중 100개 사용
+const ROWS = 10, COLS = 10, GAP = .24;      // 10 × 10 = 100개, 가로·세로 모두 24cm 간격
 for (let i = 0; i < ROWS * COLS && pills.length < 100; i++) {
   const r = Math.floor(i / COLS), c = i % COLS;
   // 효과 조합: 알약마다 모두 다름 (COMBOS 참고)
@@ -190,12 +190,12 @@ for (let i = 0; i < ROWS * COLS && pills.length < 100; i++) {
   const mat = new THREE.MeshStandardMaterial({ color: kind === 'capsule' ? 0xffffff : ca, vertexColors: kind === 'capsule', roughness: .3, emissive: 0 });
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
-  const x = (c - (COLS - 1) / 2) * .28 + (rnd() - .5) * .08;   // 알약 간격 넓게
-  const z = (r - (ROWS - 1) / 2) * .26 + (rnd() - .5) * .08 - .1;
+  const x = (c - (COLS - 1) / 2) * GAP;          // 모든 알약 간격을 똑같이
+  const z = (r - (ROWS - 1) / 2) * GAP - .1;
   const y = kind === 'capsule' ? .801 : kind === 'round' ? .787 : .794;
   m.position.set(x, y, z);
-  if (kind === 'capsule') { m.rotation.z = Math.PI / 2; m.rotation.y = rnd() * Math.PI; }
-  if (kind === 'oval') { m.scale.set(1.5, .55, 1); m.rotation.y = rnd() * Math.PI; }
+  if (kind === 'capsule') { m.rotation.z = Math.PI / 2; }   // 모두 같은 방향으로 가지런히
+  if (kind === 'oval') { m.scale.set(1.5, .55, 1); }
   const no = String(pills.length + 1).padStart(3, '0');
   const hex = '#' + ca.getHexString();
   m.userData = { no, fx, strength, baseY: y, hex, taken: false };
